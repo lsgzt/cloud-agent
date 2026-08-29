@@ -119,16 +119,16 @@ export async function createSandbox(project: Project): Promise<SandboxSession> {
     await new Promise(r => setTimeout(r, 500));
   } else {
     try {
+      // Cast: SDK versions differ on named sandbox params (name / image)
       sandbox = await Sandbox.create({
         name: sandboxName,
         timeout: SANDBOX_TIMEOUT,
-        image: 'vercel/sandbox/node:24',
         ports: [3000, 5173, 8080],
         env: {
           NODE_ENV: 'development',
           NEXT_TELEMETRY_DISABLED: '1',
         },
-      });
+      } as any);
     } catch (error: any) {
       // If auth fails, fall back to mock mode
       if (error.message?.includes('auth') || error.message?.includes('token') || error.message?.includes('credential')) {
@@ -182,7 +182,7 @@ export async function getOrCreateSandbox(project: Project): Promise<SandboxSessi
         message: `Resuming sandbox: ${project.sandboxName}`,
         timestamp: Date.now(),
       });
-      const sandbox = await Sandbox.get({ name: project.sandboxName });
+      const sandbox = await Sandbox.get({ name: project.sandboxName } as any);
       const session: SandboxSession = { sandbox, name: project.sandboxName };
       activeSandboxes.set(project.id, session);
       return session;
@@ -257,7 +257,40 @@ export async function readFile(projectId: string, path: string): Promise<string>
   }
 
   try {
-    return await session.sandbox.readFile(path);
+    // SDK expects { path } and may return string | Buffer | ReadableStream | null
+    const result: unknown = await (session.sandbox as any).readFile({ path });
+    if (result == null) {
+      throw new Error(`File not found: ${path}`);
+    }
+    if (typeof result === 'string') {
+      return result;
+    }
+    if (Buffer.isBuffer(result)) {
+      return result.toString('utf-8');
+    }
+    // ReadableStream → string
+    if (
+      typeof result === 'object' &&
+      result !== null &&
+      typeof (result as ReadableStream).getReader === 'function'
+    ) {
+      const reader = (result as ReadableStream<Uint8Array>).getReader();
+      const chunks: Uint8Array[] = [];
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) chunks.push(value);
+      }
+      const total = chunks.reduce((n, c) => n + c.length, 0);
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.length;
+      }
+      return new TextDecoder().decode(merged);
+    }
+    return String(result);
   } catch (error) {
     throw new Error(`Failed to read file ${path}: ${error}`);
   }

@@ -1,4 +1,4 @@
-import { generateText, type ToolSet } from 'ai';
+import { generateText, isStepCount, type ToolSet } from 'ai';
 import { getModel, getModelName } from './openrouter';
 import { CODING_AGENT_SYSTEM_PROMPT } from './system-prompt';
 import { createSandboxTools } from './tools';
@@ -88,8 +88,8 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
       model: getModel(),
       messages,
       tools,
-      maxSteps: MAX_ITERATIONS,
-      maxTokens: 16000,
+      stopWhen: isStepCount(MAX_ITERATIONS),
+      maxOutputTokens: 16000,
       temperature: 0.2,
     });
 

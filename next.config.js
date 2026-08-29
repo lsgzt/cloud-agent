@@ -1,9 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Ensure server components can use native modules
-  experimental: {
-    serverComponentsExternalPackages: ['@vercel/sandbox'],
-  },
+  serverExternalPackages: ['@vercel/sandbox'],
   // Allow iframe sources for preview
   async headers() {
     return [

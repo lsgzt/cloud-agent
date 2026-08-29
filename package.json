@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.51",
-    "@vercel/sandbox": "^1.0.0",
+    "@vercel/sandbox": "^1.1.0",
     "ai": "^7.0.84",
     "clsx": "^2.1.0",
     "framer-motion": "^11.0.0",
